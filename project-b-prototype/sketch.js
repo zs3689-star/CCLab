@@ -10,7 +10,7 @@ let thirdStartFrame = 0;
 
 
 let firstCount = 0;
-let firstTarget = 10000;
+let firstTarget = 9000;
 let secondCount = 0;
 let secondTarget = 12000;
 
@@ -38,7 +38,11 @@ let endQuotes = [
   "未来、私たちの文化的記憶は曖昧になり、やがて消えてしまうのだろうか？",
   "미래에 우리의 문화적 기억은 희미해져 결국 사라지게 될까요?",
   "À l'avenir, notre mémoire culturelle s'estompera-t-elle jusqu'à disparaître ?",
-  "En el futuro, ¿se desdibujará nuestra memoria cultural hasta dejar de existir?"
+  "En el futuro, ¿se desdibujará nuestra memoria cultural hasta dejar de existir?",
+  "Wird unser kulturelles Gedächtnis in Zukunft allmählich verblassen, bis es nicht mehr existiert?",
+  "В будущем наша культурная память будет постепенно стираться, пока не исчезнет совсем?",
+  "في المستقبل، هل ستتلاشى ذاكرتنا الثقافية تدريجياً حتى تنعدم تماماً؟",
+  "No futuro, a nossa memória cultural irá desvanecer-se gradualmente até deixar de existir?",
 ];
 
 async function setup() {
@@ -240,7 +244,7 @@ function draw() {
       if (f > 170) {
         fill(225, 0, 0);
         textAlign(CENTER, CENTER);
-        textSize(14);
+        textSize(15);
 
         let lineHeight = 36;
         let totalHeight = (endQuotes.length - 1) * lineHeight;
