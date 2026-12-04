@@ -1,7 +1,18 @@
 let poem = [];
-let dataStreams = [];
+let streams = [];
+let snow = [];
+let img;
 
-let amplitude = 50;
+let showFirst = true;
+let showSecond = false;
+let showThird = false;
+let thirdStartFrame = 0;
+
+
+let firstCount = 0;
+let firstTarget = 10000;
+let secondCount = 0;
+let secondTarget = 12000;
 
 let poemLines = [
   "君不見黃河之水天上來",
@@ -21,53 +32,48 @@ let poemLines = [
   "鐘鼓饌玉不足貴",
   "但願長醉不願醒"
 ];
-function setup() {
-  createCanvas(1000, 600);
+let endQuotes = [
+  "In the future, will our cultural memory blur until it ceases to exist?",
+  "在未来，我们的文化记忆是否会逐渐模糊，直至不复存在？",
+  "未来、私たちの文化的記憶は曖昧になり、やがて消えてしまうのだろうか？",
+  "미래에 우리의 문화적 기억은 희미해져 결국 사라지게 될까요?",
+  "À l'avenir, notre mémoire culturelle s'estompera-t-elle jusqu'à disparaître ?",
+  "En el futuro, ¿se desdibujará nuestra memoria cultural hasta dejar de existir?"
+];
 
-  createCanvas(900, 600);
+async function setup() {
+  createCanvas(600, 600);
   textFont("serif");
   pixelDensity(1);
 
+  img = await loadImage("shuimo.jpg");
+  img.resize(width, height);
 
-  let allChars = poemLines.join("");
-  let columnHeight = 16;
-  let columnGap = 43;
-  let rowGap = 29;
+  let chars = poemLines.join("");
+  let rows = 16;
+  let cols = ceil(chars.length / rows);
+  let startX = (width - cols * 43) / 2;
 
-  let totalColumns = ceil(
-    allChars.length / columnHeight
-  );
-
-  let startX = (width -
-    totalColumns * columnGap) / 2;
-
-  for (let i = 0; i < allChars.length; i++) {
-    let column = floor(i / columnHeight);
-    let row = i % columnHeight;
-
+  for (let i = 0; i < chars.length; i++) {
     poem.push({
-      char: allChars[i],
-      x: startX + column * columnGap,
-      y: 75 + row * rowGap
+      char: chars[i],
+      x: startX + floor(i / rows) * 43,
+      y: 75 + (i % rows) * 29
     });
   }
 
-
-  for (let i = 0; i < 30; i++) {
-    dataStreams.push(new DataStream());
+  for (let i = 0; i < 45; i++) {
+    streams.push(new DataStream());
   }
 }
-
 
 class DataStream {
   constructor() {
     this.x = random(-900, 900);
     this.y = random(30, height - 30);
-    this.speed = random(2, 5);
+    this.speed = 3.5;
     this.offset = random(1000);
-
     this.binary = "";
-
     for (let i = 0; i < 45; i++) {
       this.binary += floor(random(2));
     }
@@ -75,118 +81,196 @@ class DataStream {
 
   update() {
     this.x += this.speed;
-
     if (this.x > width + 500) {
-      this.x = random(-700, -200);
-      this.y = random(30, height - 30);
+      this.x = -500;
     }
   }
 
-  display(size, opacity) {
-    let spacing = size * 0.7;
-    let t = frameCount * 0.008;
-
+  display(size) {
     textSize(size);
     textAlign(CENTER, CENTER);
     noStroke();
+    fill(30, 140, 255, 160);
 
     for (let i = 0; i < this.binary.length; i++) {
-      let x = this.x + i * spacing;
-
-      let n = noise(
-        this.offset + i * 0.025,
-        t
-      );
-
-      let y = this.y +
-        (n - 0.5) * 2 * amplitude;
-
-      fill(30, 140, 255, opacity);
-
-      text(
-        this.binary[i],
-        x,
-        y
-      );
+      let x = this.x + i * size * 0.7;
+      let n = noise(this.offset + i * 0.025, frameCount * 0.008);
+      let y = this.y + (n - 0.5) * 100;
+      text(this.binary[i], x, y);
     }
   }
 }
 
+class SnowCircle {
+  constructor(x, y, col) {
+    this.x = x;
+    this.y = y;
+    this.col = col;
+    this.size = 20;
+    this.vy = random(1, 3);
+    this.alpha = 255;
+  }
+
+  update() {
+    this.x += sin(frameCount * 0.05 + this.y * 0.02) * 1.2;
+    this.y += this.vy;
+    this.alpha -= 2;
+  }
+
+  display() {
+    noStroke();
+    fill(red(this.col), green(this.col), blue(this.col), this.alpha);
+    circle(this.x, this.y, this.size);
+  }
+}
 
 function draw() {
-  background(220);
+  let t = millis();
 
-  background(3, 5, 14);
+  if (t <= 15000) {
+    background(3, 5, 14);
 
-  let elapsed = millis();
+    stroke(20, 90, 160, 22);
+    for (let x = 0; x < width; x += 30) line(x, 0, x, height);
+    for (let y = 0; y < height; y += 30) line(0, y, width, y);
+    noStroke();
 
-  // Blue background grid
-  stroke(20, 90, 160, 22);
+    let count = floor((t / 15000) * streams.length) + 1;
+    let baseSize = 10 + (t / 15000) * 12;
+    for (let i = 0; i < count; i++) {
+      streams[i].update();
+      streams[i].display(baseSize + i * 0.25);
+    }
 
-  for (let x = 0; x < width; x += 30) {
-    line(x, 0, x, height);
+    let poemAlpha = 255;
+    if (t > 9000) {
+      poemAlpha = 255 * (1 - (t - 9000) / 6000);
+    }
+    textAlign(CENTER, CENTER);
+    textSize(22);
+    fill(225, 220, 205, poemAlpha);
+    for (let p of poem) {
+      text(p.char, p.x, p.y);
+    }
+    return;
   }
 
-  for (let y = 0; y < height; y += 30) {
-    line(0, y, width, y);
+  if (t > 15000 && t < 16500) {
+    noStroke();
+    fill(3, 5, 14, 35);
+    rect(0, 0, width, height);
+    return;
   }
 
-  noStroke();
+  if (showFirst) {
+    if (mouseX > 0 && mouseY > 0 && (mouseX !== pmouseX || mouseY !== pmouseY)) {
+      for (let i = 0; i < 20; i++) {
+        let x = mouseX + random(-45, 45);
+        let y = mouseY + random(-45, 45);
+        noStroke();
+        fill(img.get(x, y));
+        circle(x, y, random(12, 32));
+        firstCount++;
+      }
+    }
 
-  // Digital streams gradually increase
-  let progress = constrain(
-    elapsed / 7000,
-    0,
-    1
-  );
+    fill(3, 5, 14, 180);
+    noStroke();
+    rect(15, 35, 570, 58);
 
-  let count = floor(
-    map(progress, 0, 1, 5, 30)
-  );
+    textAlign(LEFT, TOP);
+    textSize(20);
+    fill(225, 220, 204);
+    text("Move your mouse to uncover what has been forgotten.", 22, 42);
 
-  let size = map(
-    progress,
-    0,
-    1,
-    10,
-    19
-  );
+    if (firstCount >= firstTarget) {
+      fill(255, 235, 160);
+      text("Click anywhere for a clearer mosaic view.", 22, 66);
+    } else {
+      fill(160, 160, 155);
+      text("Keep moving... (" + floor((firstCount / firstTarget) * 100) + "%)", 22, 66);
+    }
 
-  let opacity = map(
-    progress,
-    0,
-    1,
-    70,
-    200
-  );
+  } else if (showSecond) {
+    if (mouseX > 0 && mouseY > 0 && (mouseX !== pmouseX || mouseY !== pmouseY)) {
+      let tile = 10;
+      for (let dx = -3; dx <= 3; dx++) {
+        for (let dy = -3; dy <= 3; dy++) {
+          if (dx * dx + dy * dy <= 9) {
+            let gx = floor(mouseX / tile) * tile + dx * tile;
+            let gy = floor(mouseY / tile) * tile + dy * tile;
+            noStroke();
+            fill(img.get(gx + 5, gy + 5));
+            rect(gx, gy, tile, tile);
+            secondCount++;
+          }
+        }
+      }
+    }
 
+    fill(3, 5, 14, 180);
+    noStroke();
+    rect(15, 15, 570, 75);
 
-  for (let i = 0; i < dataStreams.length; i++) {
-    let d = dataStreams[i];
+    textAlign(LEFT, TOP);
+    textSize(20);
+    fill(225, 220, 204);
+    text("Look closer. Can you still recognize it?", 22, 20);
 
-    d.update();
+    if (secondCount >= secondTarget) {
+      fill(255, 235, 160);
+      text("Click anywhere once more to witness the full image.", 22, 62);
+    } else {
+      fill(160, 160, 155);
+      text("Keep moving... (" + floor((secondCount / secondTarget) * 100) + "%)", 22, 62);
+    }
 
-    if (i < count) {
-      d.display(size, opacity);
+  } else if (showThird) {
+    let f = frameCount - thirdStartFrame;
+
+    if (f < 90) {
+      image(img, 0, 0, width, height);
+    } else {
+      background(3, 5, 14);
+      for (let s of snow) {
+        s.update();
+        s.display();
+      }
+
+      if (f > 170) {
+        fill(225, 0, 0);
+        textAlign(CENTER, CENTER);
+        textSize(14);
+
+        let lineHeight = 36;
+        let totalHeight = (endQuotes.length - 1) * lineHeight;
+        let startY = height / 2 - totalHeight / 2;
+
+        for (let i = 0; i < endQuotes.length; i++) {
+          text(endQuotes[i], width / 2, startY + i * lineHeight);
+        }
+      }
     }
   }
+}
 
+function mousePressed() {
+  if (millis() < 16500) return;
 
+  if (showFirst && firstCount >= firstTarget) {
+    showFirst = false;
+    showSecond = true;
+    background(3, 5, 14);
+  } else if (showSecond && secondCount >= secondTarget) {
+    showSecond = false;
+    showThird = true;
+    thirdStartFrame = frameCount;
 
-  let fadeProgress = constrain(
-    map(elapsed, 9000, 15000, 0, 1),
-    0,
-    1
-  );
-
-  let poemOpacity = 255 * (1 - fadeProgress);
-
-  textAlign(CENTER, CENTER);
-  textSize(22);
-  fill(225, 220, 205, poemOpacity);
-
-  for (let p of poem) {
-    text(p.char, p.x, p.y);
+    for (let y = 8; y < height; y += 16) {
+      for (let x = 8; x < width; x += 16) {
+        snow.push(new SnowCircle(x, y, img.get(x, y)));
+      }
+    }
   }
 }
 
