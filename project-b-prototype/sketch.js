@@ -244,7 +244,7 @@ function draw() {
       if (f > 170) {
         fill(225, 0, 0);
         textAlign(CENTER, CENTER);
-        textSize(15);
+        textSize(14);
 
         let lineHeight = 36;
         let totalHeight = (endQuotes.length - 1) * lineHeight;
