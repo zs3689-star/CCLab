@@ -42,7 +42,7 @@ let poemLines = [
 ];
 let endQuotes = [
   "In the future, will our cultural memory blur until it ceases to exist?",
-  "在未来，我们的文化记忆是否会逐渐模糊，直至不复存在？",
+  "在未来，我们的文化记忆是否会逐渐模糊，直至不复存在？"
 ];
 
 function initNativeAudio() {
@@ -328,9 +328,9 @@ function draw() {
       if (f > 170) {
         fill(225, 0, 0);
         textAlign(CENTER, CENTER);
-        textSize(14);
+        textSize(18);
 
-        let lineHeight = 36;
+        let lineHeight = 46;
         let totalHeight = (endQuotes.length - 1) * lineHeight;
         let startY = height / 2 - totalHeight / 2;
 
@@ -399,4 +399,3 @@ function mousePressed() {
     }
   }
 }
-
