@@ -8,11 +8,15 @@ let showSecond = false;
 let showThird = false;
 let thirdStartFrame = 0;
 
-
 let firstCount = 0;
 let firstTarget = 9000;
 let secondCount = 0;
-let secondTarget = 12000;
+let secondTarget = 15000;
+
+let beepOsc;
+let dataHum;
+let geMusic;
+let sadMusic;
 
 let poemLines = [
   "君不見黃河之水天上來",
@@ -35,14 +39,6 @@ let poemLines = [
 let endQuotes = [
   "In the future, will our cultural memory blur until it ceases to exist?",
   "在未来，我们的文化记忆是否会逐渐模糊，直至不复存在？",
-  "未来、私たちの文化的記憶は曖昧になり、やがて消えてしまうのだろうか？",
-  "미래에 우리의 문화적 기억은 희미해져 결국 사라지게 될까요?",
-  "À l'avenir, notre mémoire culturelle s'estompera-t-elle jusqu'à disparaître ?",
-  "En el futuro, ¿se desdibujará nuestra memoria cultural hasta dejar de existir?",
-  "Wird unser kulturelles Gedächtnis in Zukunft allmählich verblassen, bis es nicht mehr existiert?",
-  "В будущем наша культурная память будет постепенно стираться, пока не исчезнет совсем?",
-  "في المستقبل، هل ستتلاشى ذاكرتنا الثقافية تدريجياً حتى تنعدم تماماً؟",
-  "No futuro, a nossa memória cultural irá desvanecer-se gradualmente até deixar de existir?",
 ];
 
 async function setup() {
@@ -52,6 +48,14 @@ async function setup() {
 
   img = await loadImage("shuimo.jpg");
   img.resize(width, height);
+
+  geMusic = new Audio("ge.mp3");
+  geMusic.loop = true;
+  geMusic.volume = 0;
+
+  sadMusic = new Audio("sadmusic.mp3");
+  sadMusic.loop = true;
+  sadMusic.volume = 0;
 
   let chars = poemLines.join("");
   let rows = 16;
@@ -69,6 +73,16 @@ async function setup() {
   for (let i = 0; i < 45; i++) {
     streams.push(new DataStream());
   }
+
+  userStartAudio();
+  beepOsc = new p5.Oscillator('square');
+  beepOsc.freq(1800);
+  beepOsc.amp(0);
+  beepOsc.start();
+
+  dataHum = new p5.Noise('pink');
+  dataHum.amp(0);
+  dataHum.start();
 }
 
 class DataStream {
@@ -131,39 +145,34 @@ class SnowCircle {
 function draw() {
   let t = millis();
 
-  if (t <= 15000) {
-    background(3, 5, 14);
+  if (t <= 16500) {
+    let pulseVol = map(t, 0, 15000, 0.02, 0.095, true);
+    let humVol = map(t, 0, 15000, 0.003, 0.018, true);
 
-    stroke(20, 90, 160, 22);
-    for (let x = 0; x < width; x += 30) line(x, 0, x, height);
-    for (let y = 0; y < height; y += 30) line(0, y, width, y);
-    noStroke();
-
-    let count = floor((t / 15000) * streams.length) + 1;
-    let baseSize = 10 + (t / 15000) * 12;
-    for (let i = 0; i < count; i++) {
-      streams[i].update();
-      streams[i].display(baseSize + i * 0.25);
+    if (frameCount % 16 < 3) {
+      if (frameCount % 16 === 0) {
+        beepOsc.freq(random([1800, 2400]));
+      }
+      beepOsc.amp(pulseVol, 0.005);
+    } else {
+      beepOsc.amp(0, 0.01);
     }
-
-    let poemAlpha = 255;
-    if (t > 9000) {
-      poemAlpha = 255 * (1 - (t - 9000) / 6000);
-    }
-    textAlign(CENTER, CENTER);
-    textSize(22);
-    fill(225, 220, 205, poemAlpha);
-    for (let p of poem) {
-      text(p.char, p.x, p.y);
-    }
-    return;
+    dataHum.amp(humVol, 0.05);
+    return renderIntro(t);
+  } else if (beepOsc) {
+    beepOsc.stop();
+    beepOsc = null;
+    dataHum.stop();
+    dataHum = null;
   }
 
-  if (t > 15000 && t < 16500) {
-    noStroke();
-    fill(3, 5, 14, 35);
-    rect(0, 0, width, height);
-    return;
+  if ((showFirst || showSecond) && geMusic) {
+    if (geMusic.paused) {
+      geMusic.play().catch(() => { });
+    }
+    if (geMusic.volume < 0.32) {
+      geMusic.volume = min(0.32, geMusic.volume + 0.005);
+    }
   }
 
   if (showFirst) {
@@ -232,6 +241,24 @@ function draw() {
   } else if (showThird) {
     let f = frameCount - thirdStartFrame;
 
+    if (geMusic && !geMusic.paused) {
+      if (f < 180) {
+        geMusic.volume = map(f, 0, 180, 0.32, 0, true);
+      } else {
+        geMusic.volume = 0;
+        geMusic.pause();
+      }
+    }
+
+    if (f > 130 && sadMusic) {
+      if (sadMusic.paused) {
+        sadMusic.play().catch(() => { });
+      }
+      if (sadMusic.volume < 0.8) {
+        sadMusic.volume = min(0.8, sadMusic.volume + 0.006);
+      }
+    }
+
     if (f < 90) {
       image(img, 0, 0, width, height);
     } else {
@@ -258,7 +285,45 @@ function draw() {
   }
 }
 
+function renderIntro(t) {
+  if (t <= 15000) {
+    background(3, 5, 14);
+
+    stroke(20, 90, 160, 22);
+    for (let x = 0; x < width; x += 30) line(x, 0, x, height);
+    for (let y = 0; y < height; y += 30) line(0, y, width, y);
+    noStroke();
+
+    let count = floor((t / 15000) * streams.length) + 1;
+    let baseSize = 10 + (t / 15000) * 12;
+    for (let i = 0; i < count; i++) {
+      streams[i].update();
+      streams[i].display(baseSize + i * 0.25);
+    }
+
+    let poemAlpha = 255;
+    if (t > 9000) {
+      poemAlpha = 255 * (1 - (t - 9000) / 6000);
+    }
+    textAlign(CENTER, CENTER);
+    textSize(22);
+    fill(225, 220, 205, poemAlpha);
+    for (let p of poem) {
+      text(p.char, p.x, p.y);
+    }
+  } else {
+    noStroke();
+    fill(3, 5, 14, 35);
+    rect(0, 0, width, height);
+  }
+}
+
+function mouseMoved() {
+  userStartAudio();
+}
+
 function mousePressed() {
+  userStartAudio();
   if (millis() < 16500) return;
 
   if (showFirst && firstCount >= firstTarget) {
@@ -277,5 +342,4 @@ function mousePressed() {
     }
   }
 }
-
 
