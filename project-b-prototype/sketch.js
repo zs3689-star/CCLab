@@ -13,8 +13,12 @@ let firstTarget = 9000;
 let secondCount = 0;
 let secondTarget = 15000;
 
+let audioCtx;
 let beepOsc;
-let dataHum;
+let beepGain;
+let noiseNode;
+let noiseGain;
+
 let geMusic;
 let sadMusic;
 
@@ -40,6 +44,53 @@ let endQuotes = [
   "In the future, will our cultural memory blur until it ceases to exist?",
   "在未来，我们的文化记忆是否会逐渐模糊，直至不复存在？",
 ];
+
+function initNativeAudio() {
+  if (audioCtx) return;
+  let AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  audioCtx = new AudioContextClass();
+
+  beepOsc = audioCtx.createOscillator();
+  beepGain = audioCtx.createGain();
+  beepOsc.type = "square";
+  beepOsc.frequency.value = 1800;
+  beepGain.gain.value = 0;
+  beepOsc.connect(beepGain);
+  beepGain.connect(audioCtx.destination);
+  beepOsc.start();
+
+  let bufferSize = audioCtx.sampleRate * 2;
+  let noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  let output = noiseBuffer.getChannelData(0);
+  let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+  for (let i = 0; i < bufferSize; i++) {
+    let white = Math.random() * 2 - 1;
+    b0 = 0.99886 * b0 + white * 0.0555179;
+    b1 = 0.99332 * b1 + white * 0.0750759;
+    b2 = 0.96900 * b2 + white * 0.1538520;
+    b3 = 0.86650 * b3 + white * 0.3104856;
+    b4 = 0.55000 * b4 + white * 0.5329522;
+    b5 = -0.7616 * b5 - white * 0.0168980;
+    output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.05;
+    b6 = white * 0.115926;
+  }
+
+  noiseNode = audioCtx.createBufferSource();
+  noiseNode.buffer = noiseBuffer;
+  noiseNode.loop = true;
+  noiseGain = audioCtx.createGain();
+  noiseGain.gain.value = 0;
+  noiseNode.connect(noiseGain);
+  noiseGain.connect(audioCtx.destination);
+  noiseNode.start();
+}
+
+function unlockAudio() {
+  initNativeAudio();
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume();
+  }
+}
 
 async function setup() {
   createCanvas(600, 600);
@@ -74,15 +125,7 @@ async function setup() {
     streams.push(new DataStream());
   }
 
-  userStartAudio();
-  beepOsc = new p5.Oscillator('square');
-  beepOsc.freq(1800);
-  beepOsc.amp(0);
-  beepOsc.start();
-
-  dataHum = new p5.Noise('pink');
-  dataHum.amp(0);
-  dataHum.start();
+  initNativeAudio();
 }
 
 class DataStream {
@@ -146,24 +189,38 @@ function draw() {
   let t = millis();
 
   if (t <= 16500) {
-    let pulseVol = map(t, 0, 15000, 0.02, 0.095, true);
-    let humVol = map(t, 0, 15000, 0.003, 0.018, true);
+    if (audioCtx && audioCtx.state === "running") {
+      let pulseVol = map(t, 0, 15000, 0.02, 0.095, true);
+      let humVol = map(t, 0, 15000, 0.02, 0.14, true);
 
-    if (frameCount % 16 < 3) {
-      if (frameCount % 16 === 0) {
-        beepOsc.freq(random([1800, 2400]));
+      if (frameCount % 16 < 3) {
+        if (frameCount % 16 === 0) {
+          beepOsc.frequency.setValueAtTime(random([1800, 2400]), audioCtx.currentTime);
+        }
+        beepGain.gain.setTargetAtTime(pulseVol, audioCtx.currentTime, 0.005);
+      } else {
+        beepGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.01);
       }
-      beepOsc.amp(pulseVol, 0.005);
-    } else {
-      beepOsc.amp(0, 0.01);
+      noiseGain.gain.setTargetAtTime(humVol, audioCtx.currentTime, 0.05);
     }
-    dataHum.amp(humVol, 0.05);
-    return renderIntro(t);
+
+    renderIntro(t);
+
+    if (audioCtx && audioCtx.state !== "running") {
+      fill(120, 170, 220, 180);
+      noStroke();
+      textSize(12);
+      textAlign(CENTER, BOTTOM);
+      text("Click anywhere to enable audio", width / 2, height - 15);
+    }
+    return;
   } else if (beepOsc) {
     beepOsc.stop();
+    beepOsc.disconnect();
     beepOsc = null;
-    dataHum.stop();
-    dataHum = null;
+    noiseNode.stop();
+    noiseNode.disconnect();
+    noiseNode = null;
   }
 
   if ((showFirst || showSecond) && geMusic) {
@@ -319,11 +376,11 @@ function renderIntro(t) {
 }
 
 function mouseMoved() {
-  userStartAudio();
+  unlockAudio();
 }
 
 function mousePressed() {
-  userStartAudio();
+  unlockAudio();
   if (millis() < 16500) return;
 
   if (showFirst && firstCount >= firstTarget) {
